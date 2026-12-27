@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Liest /boot/firmware/filament-station.txt und richtet WLAN, SSH und HTTPS ein."""
+import os, re, subprocess, sys, time
+
+CFG = os.environ.get("FS_CFG", "/boot/firmware/filament-station.txt")
+CADDYFILE = os.environ.get("FS_CADDYFILE", "/etc/caddy/Caddyfile")
+
+
+def read():
+    out = {}
+    try:
+        with open(CFG, encoding="utf-8-sig") as f:
+            for line in f:
+                line = line.strip()
+                if "=" in line and not line.startswith("#"):
+                    k, v = line.split("=", 1)
+                    out[k.strip()] = v.strip()
+    except FileNotFoundError:
+        pass
+    return out
+
+
+def blank(key):
+    s = open(CFG, encoding="utf-8-sig").read()
+    with open(CFG, "w", encoding="utf-8") as f:
+        f.write(re.sub(rf"(?m)^{key}=.*$", f"{key}=", s))
+
+
+def run(*a, **kw):
+    print("+", a[0], a[1] if len(a) > 1 else "")
+    return subprocess.run(a, check=False, **kw).returncode == 0
+
+
+def wifi(c):
+    run("raspi-config", "nonint", "do_wifi_country", c.get("WLAN_LAND") or "DE")
+    run("rfkill", "unblock", "wifi")
+    name, pw = c.get("WLAN_NAME"), c.get("WLAN_PASSWORT")
+    if not name or not pw:
+        return
+    run("nmcli", "connection", "delete", "filament-wlan", stderr=subprocess.DEVNULL)
+    if run("nmcli", "connection", "add", "type", "wifi", "con-name", "filament-wlan", "ssid", name,
+           "wifi-sec.key-mgmt", "wpa-psk", "wifi-sec.psk", pw, "connection.autoconnect", "yes"):
+        blank("WLAN_PASSWORT")
+        run("nmcli", "connection", "up", "filament-wlan")
+
+
+def ssh(c):
+    pw = c.get("SSH_PASSWORT")
+    if not pw:
+        return
+    if run("chpasswd", input=f"station:{pw}\n", text=True):
+        run("ssh-keygen", "-A")
+        run("systemctl", "enable", "--now", "ssh")
+        blank("SSH_PASSWORT")
+
+
+def caddyfile(ip):
+    hosts = "https://filament.local" + (f", https://{ip}" if ip else "")
+    sni = f"{{\n\tdefault_sni {ip}\n}}\n" if ip else ""
+    return f"""{sni}{hosts} {{
+\ttls internal
+\treverse_proxy 127.0.0.1:8090
+}}
+
+http://:8091 {{
+\t@ca path /ca.crt
+\thandle @ca {{
+\t\troot * /var/lib/caddy/.local/share/caddy/pki/authorities/local
+\t\trewrite * /root.crt
+\t\theader Content-Type application/x-x509-ca-cert
+\t\tfile_server
+\t}}
+\thandle {{
+\t\trespond 404
+\t}}
+}}
+"""
+
+
+def https():
+    ip = ""
+    for _ in range(30):
+        ips = [a for a in subprocess.run(["hostname", "-I"], capture_output=True, text=True).stdout.split() if "." in a]
+        if ips:
+            ip = ips[0]
+            break
+        time.sleep(2)
+    with open(CADDYFILE, "w") as f:
+        f.write(caddyfile(ip))
+    run("systemctl", "reload-or-restart", "--no-block", "caddy")
+
+
+if __name__ == "__main__":
+    if "--caddyfile" in sys.argv:
+        print(caddyfile("192.168.1.10"))
+        sys.exit()
+    c = read()
+    wifi(c)
+    ssh(c)
+    https()

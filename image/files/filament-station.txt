@@ -1,0 +1,15 @@
+# Filament-Station: Einstellungen. Am Mac auf der SD-Karte "bootfs" bearbeiten.
+# Passwörter werden nach dem ersten Start aus dieser Datei gelöscht.
+
+# WLAN (leer lassen bei Netzwerkkabel)
+WLAN_NAME=
+WLAN_PASSWORT=
+WLAN_LAND=DE
+
+# Display: 90 oder 270 (steht das Bild auf dem Kopf, den anderen Wert nehmen)
+DREHUNG=90
+# Größe der Oberfläche: 1.0 kleiner, 1.5 größer
+ZOOM=1.25
+
+# Optional: Fernzugriff per SSH einschalten (Benutzer "station")
+SSH_PASSWORT=

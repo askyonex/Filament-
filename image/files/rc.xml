@@ -1,0 +1,5 @@
+<?xml version="1.0"?>
+<labwc_config>
+  <!-- Touch folgt der Drehung des eingebauten Displays -->
+  <touch deviceName="" mapToOutput="DSI-1" mouseEmulation="no"/>
+</labwc_config>

@@ -1,0 +1,11 @@
+#!/bin/bash
+# Dreht das Touch-Display ins Querformat und öffnet die Station im Vollbild.
+cfg=/boot/firmware/filament-station.txt
+val() { sed -n "s/^$1=\([0-9.]*\).*/\1/p" "$cfg" 2>/dev/null | head -1; }
+rot=$(val DREHUNG); zoom=$(val ZOOM)
+out=$(wlr-randr | awk '/^DSI/{print $1; exit}')
+[ -n "$out" ] && wlr-randr --output "$out" --transform "${rot:-90}"
+until curl -sf http://127.0.0.1:8090/api/status >/dev/null; do sleep 1; done
+exec chromium --kiosk --ozone-platform=wayland --noerrdialogs --disable-infobars --no-first-run \
+  --password-store=basic --disable-session-crashed-bubble --force-device-scale-factor="${zoom:-1.25}" \
+  "http://127.0.0.1:8090/?kiosk=1"

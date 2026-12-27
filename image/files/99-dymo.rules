@@ -1,0 +1,3 @@
+# Dymo-Waage für den Benutzer "station" freigeben
+SUBSYSTEM=="usb", ATTR{idVendor}=="0922", GROUP="plugdev", MODE="0660"
+KERNEL=="hidraw*", ATTRS{idVendor}=="0922", GROUP="plugdev", MODE="0660"

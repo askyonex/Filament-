@@ -1,0 +1,11 @@
+[Unit]
+Description=Filament-Station: WLAN, SSH, HTTPS einrichten
+After=NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/filament-config
+
+[Install]
+WantedBy=multi-user.target

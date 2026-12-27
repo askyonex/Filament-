@@ -1,0 +1,35 @@
+# Filament-Station
+
+Filament-Verwaltung für den Bambu Lab P1S als fertiges Image für **Raspberry Pi 4 (2 GB) mit Touch Display 2**.
+Dymo-Waage per USB direkt am Pi.
+
+## Installieren
+1. Rechts unter **Releases** die Datei `filament-station-….img.xz` herunterladen.
+2. Raspberry Pi Imager: **Eigenes Image** wählen, Datei auswählen, SD-Karte (mindestens 16 GB) schreiben.
+   Fragt der Imager nach eigenen Einstellungen: nichts anpassen.
+3. Karte am Mac neu einstecken, auf `bootfs` die Datei `filament-station.txt` öffnen und WLAN eintragen
+   (bei Netzwerkkabel nicht nötig). In TextEdit als reinen Text speichern.
+4. Karte in den Pi, einschalten. Der erste Start dauert einige Minuten.
+
+## Benutzen
+| Wo | Adresse |
+|---|---|
+| Display am Pi | startet von selbst |
+| Handy, Mac | http://filament.local:8090 |
+| Handy mit Live-Kamera | https://filament.local (Zertifikat: http://filament.local:8091/ca.crt) |
+
+Etiketten drucken und Backup laden gehen über Handy oder Mac, nicht am Pi-Display.
+
+iPhone: Zertifikat laden, in *Einstellungen* das Profil installieren und unter
+*Allgemein › Info › Zertifikatsvertrauenseinstellungen* einschalten.
+
+## Wenn etwas nicht passt
+- Bild steht auf dem Kopf: in `filament-station.txt` `DREHUNG=270` setzen.
+- Oberfläche zu groß oder klein: `ZOOM` ändern.
+
+## Katalog
+Bambu Lab, Sunlu, Geeetech und eSun sind fest enthalten (Quelle: Open Filament Database, MIT-Lizenz,
+siehe `app/catalog_data.LICENSE.txt`). Neuer Stand: `python3 tools/build_catalog.py <Checkout der Datenbank>`.
+
+## Hinweis
+Ein neues Image überschreibt die Karte. Vorher unter *Mehr › Einstellungen* ein Backup laden.

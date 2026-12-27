@@ -1,0 +1,23 @@
+[Unit]
+Description=Filament-Station Anzeige
+After=systemd-user-sessions.service filament-station.service
+Conflicts=getty@tty1.service
+After=getty@tty1.service
+
+[Service]
+User=station
+PAMName=login
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+StandardInput=tty-fail
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty1
+Environment=XDG_SESSION_TYPE=wayland
+ExecStart=/usr/bin/labwc
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
