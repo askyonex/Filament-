@@ -19,7 +19,7 @@ jobs:
       - name: Update-Paket packen
         run: |
           echo "${{ github.run_number }}" > BUILD
-          tar czf build/filament-update.tar.gz app bridge image requirements*.txt BUILD
+          sudo tar czf build/filament-update.tar.gz app bridge image requirements*.txt BUILD
       - name: Veröffentlichen
         env:
           GH_TOKEN: ${{ github.token }}
