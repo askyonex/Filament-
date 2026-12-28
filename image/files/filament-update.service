@@ -1,0 +1,9 @@
+[Unit]
+Description=Filament-Station Update
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/filament-update
+TimeoutStartSec=30min

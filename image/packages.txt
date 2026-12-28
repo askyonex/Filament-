@@ -1,0 +1,1 @@
+python3-venv python3-dev fonts-dejavu-core libhidapi-hidraw0 libusb-1.0-0 labwc wlr-randr chromium curl caddy avahi-daemon rfkill

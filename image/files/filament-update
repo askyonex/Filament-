@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""Holt die neueste Version von GitHub, sichert die Datenbank, installiert und fällt bei Fehlern zurück."""
+import json, os, shutil, sqlite3, subprocess, sys, tarfile, tempfile, time, urllib.request
+
+API = os.environ.get("FS_UPDATE_URL", "https://api.github.com/repos/askyonex/Filament-/releases/latest")
+APP = os.environ.get("FS_APP", "/opt/filament-station")
+DATA = os.environ.get("FS_DATA", "/var/lib/filament-station")
+HEALTH = os.environ.get("FS_HEALTH", "http://127.0.0.1:8090/api/status")
+ASSET = "filament-update.tar.gz"
+
+
+def status(msg):
+    print(msg, flush=True)
+    p = os.path.join(DATA, "update-status.json")
+    tmp = tempfile.NamedTemporaryFile("w", dir=DATA, delete=False, encoding="utf-8")
+    json.dump({"message": msg, "time": time.time()}, tmp)
+    tmp.close()
+    os.chmod(tmp.name, 0o644)
+    os.replace(tmp.name, p)
+
+
+def fetch(url):
+    return urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "filament-station"}), timeout=120)
+
+
+def current():
+    try:
+        return int(open(os.path.join(APP, "BUILD")).read())
+    except (OSError, ValueError):
+        return 0
+
+
+def healthy():
+    for _ in range(30):
+        try:
+            with fetch(HEALTH):
+                return True
+        except Exception:
+            time.sleep(2)
+    return False
+
+
+def restart():
+    subprocess.run(["systemctl", "daemon-reload"], check=False)
+    subprocess.run(["systemctl", "restart", "filament-station"], check=False)
+
+
+def backup(build):
+    db = os.path.join(DATA, "station.db")
+    if not os.path.exists(db):
+        return
+    d = os.path.join(DATA, "sicherungen")
+    os.makedirs(d, exist_ok=True)
+    src, dst = sqlite3.connect(db), sqlite3.connect(os.path.join(d, f"vor-bau-{build:05d}.db"))
+    src.backup(dst)
+    dst.close()
+    src.close()
+    for old in sorted(os.listdir(d))[:-5]:  # die letzten 5 behalten
+        os.remove(os.path.join(d, old))
+
+
+def main():
+    try:
+        os.remove(os.path.join(DATA, "update-request"))
+    except OSError:
+        pass
+    with fetch(API) as r:
+        rel = json.load(r)
+    build = int(rel["tag_name"].rsplit("-", 1)[1])
+    url = next((a["browser_download_url"] for a in rel["assets"] if a["name"] == ASSET), None)
+    if build <= current() or not url:
+        return status("Alles aktuell.")
+    status(f"Lade Bau {build} …")
+    with tempfile.TemporaryDirectory() as tmp:
+        arc = os.path.join(tmp, ASSET)
+        with fetch(url) as r, open(arc, "wb") as f:
+            shutil.copyfileobj(r, f)
+        src = os.path.join(tmp, "src")
+        with tarfile.open(arc) as t:
+            t.extractall(src, filter="data")
+        backup(build)
+        status(f"Installiere Bau {build} …")
+        before = current()
+        subprocess.run(["bash", os.path.join(src, "image", "install.sh")], check=True)
+    restart()
+    if healthy():
+        status(f"Auf Bau {build} aktualisiert.")
+        subprocess.run(["systemctl", "restart", "filament-kiosk"], check=False)
+        return
+    if os.path.isdir(APP + ".old"):
+        shutil.rmtree(APP, ignore_errors=True)
+        os.rename(APP + ".old", APP)
+        restart()
+    status(f"Bau {build} ist nicht gestartet, zurück auf Bau {before}.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as e:
+        status(f"Update fehlgeschlagen: {type(e).__name__}: {e}"[:200])
+        sys.exit(1)

@@ -18,7 +18,7 @@ from . import catalog, catalog_import, db, labels
 from .printers import SimPrinter, book_print, fetch_camera_frames, manager, unbook_print
 from .scale import hub
 
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 PIN = os.environ.get("ACCESS_PIN", "")
 BRIDGE_TOKEN = os.environ.get("BRIDGE_TOKEN", "")
@@ -101,7 +101,7 @@ def status():
 
 @app.get("/", response_class=HTMLResponse)
 def index():
-    html = open(os.path.join(STATIC, "index.html"), encoding="utf-8").read().replace("__V__", VERSION)
+    html = open(os.path.join(STATIC, "index.html"), encoding="utf-8").read().replace("__V__", f"{VERSION}-{_build()}")
     return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
 
 
@@ -149,6 +149,35 @@ def suggest(weight: float):
             out.append({**s, "expected_g": round(expected, 1), "diff_g": round(diff, 1)})
     out.sort(key=lambda x: abs(x["diff_g"]))
     return out[:6]
+
+
+# ------------------------------------------------------------------------------------------------ Update
+def _build():
+    try:
+        with open(os.path.join(os.path.dirname(__file__), "..", "BUILD")) as f:
+            return int(f.read().strip())
+    except (OSError, ValueError):
+        return 0
+
+
+@app.get("/api/update")
+def update_status():
+    out = {"build": _build(), "message": "Noch nicht nach Updates gesucht.", "time": None}
+    try:
+        with open(os.path.join(db.DATA_DIR, "update-status.json"), encoding="utf-8") as f:
+            d = json.load(f)
+        out.update(message=d["message"], time=d["time"])
+    except (OSError, ValueError, KeyError):
+        pass
+    return out
+
+
+@app.post("/api/update")
+def update_request():
+    # systemd (filament-update.path) sieht die Datei und startet das Update als root
+    with open(os.path.join(db.DATA_DIR, "update-request"), "w") as f:
+        f.write("1")
+    return {"ok": True}
 
 
 # ------------------------------------------------------------------------------------------------ Katalog

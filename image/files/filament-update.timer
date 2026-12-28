@@ -1,0 +1,11 @@
+[Unit]
+Description=Nächtliche Suche nach Updates
+
+[Timer]
+OnCalendar=*-*-* 03:00
+RandomizedDelaySec=45min
+# War der Pi nachts aus, wird nach dem Start nachgeholt
+Persistent=true
+
+[Install]
+WantedBy=timers.target

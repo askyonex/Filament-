@@ -375,8 +375,12 @@ async function viewSettings() {
   <div class="row wrap" style="margin-top:10px"><button class="b s sp" id="catAdd">+ Marke hinzufügen</button><button class="b s sp" id="catRef">Alle aktualisieren</button></div></div>
   <h3>Waage</h3><div class="card"><div>Status: <b>${{on: 'verbunden', off: 'Waage aus', offline: 'keine Verbindung'}[st.scale.state]}</b>${st.scale.source ? ' · ' + esc(st.scale.source) : ''}</div>
   <p class="mut small">Die Dymo-Waage steckt per USB direkt am Pi. Waage einschalten, die Verbindung kommt von selbst.</p></div>
+  <h3>Update</h3><div class="card"><div id="upd" class="mut small">Lade …</div><button class="b full" id="updGo" style="margin-top:8px">Jetzt aktualisieren</button></div>
   <h3>Daten</h3><div class="row"><a class="b sp" href="/api/backup">Backup laden</a></div><p class="mut small center" style="margin-top:20px">Filament-Station ${esc(st.version)}</p>`;
   $('#ss').onclick = async () => { const n = {}; for (const k of Object.keys(s)) { const e = $('#s_' + k); if (e) n[k] = e.type === 'checkbox' ? e.checked : (e.type === 'number' ? +e.value : e.value); } SET = await api('/api/settings', {method: 'PUT', body: n}); toast('Gespeichert'); };
+  const drawUpd = async () => { const u = await api('/api/update').catch(() => null), el = $('#upd'); if (!el || !u) return; el.textContent = `Installiert: Bau ${u.build}. ${u.message}${u.time ? ' (' + dt(u.time) + ')' : ''}`; };
+  drawUpd();
+  $('#updGo').onclick = async () => { await api('/api/update', {method: 'POST'}); toast('Suche nach Updates …'); let n = 0; const t = setInterval(() => { drawUpd(); if (++n > 60 || !$('#upd')) clearInterval(t); }, 3000); };
   drawCatalog();
   $('#catAdd').onclick = catalogAddSheet;
   $('#catRef').onclick = async e => { e.target.disabled = true; e.target.textContent = 'Lädt …'; try { const r = await api('/api/catalog/refresh', {method: 'POST', body: {}}); CAT = null; toast(Object.values(r).some(v => typeof v === 'string') ? 'Teilweise fehlgeschlagen, siehe Liste' : 'Katalog aktualisiert'); } catch (x) {} drawCatalog(); e.target.disabled = false; e.target.textContent = 'Alle aktualisieren'; };
@@ -512,7 +516,7 @@ let idleAt = Date.now();
 function wake() { idleAt = Date.now(); $('#workshop').classList.add('hidden'); }  // Waage verändert sich: Station wacht auf
 ['pointerdown', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, () => { idleAt = Date.now(); $('#workshop').classList.add('hidden'); }, {passive: true}));
 setInterval(async () => {
-  const min = SET.idle_workshop_min; if (!min) return;
+  const min = SET.idle_workshop_min; if (!min || sessionStorage.kiosk) return;  // am Display: Standby-Uhr (kiosk.js)
   const w = $('#workshop');
   if (Date.now() - idleAt < min * 60000 || !$('#sheetBg').classList.contains('hidden')) return;
   const pr = await api('/api/printers').catch(() => []);

@@ -8,7 +8,7 @@ WorkingDirectory=/opt/filament-station
 Environment=DATA_DIR=/var/lib/filament-station
 Environment=SCALE_LOCAL=1
 Environment=TZ=Europe/Berlin
-ExecStart=/opt/filament-station/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8090
+ExecStart=/opt/filament-venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 8090
 StateDirectory=filament-station
 Restart=always
 RestartSec=3

@@ -1,0 +1,8 @@
+[Unit]
+Description=Update auf Knopfdruck
+
+[Path]
+PathExists=/var/lib/filament-station/update-request
+
+[Install]
+WantedBy=paths.target

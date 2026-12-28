@@ -15,11 +15,15 @@ jobs:
       - name: Werkzeuge
         run: sudo apt-get update && sudo apt-get install -y parted xz-utils e2fsprogs
       - name: Image bauen
-        run: sudo ./image/build.sh
+        run: sudo BUILD=${{ github.run_number }} ./image/build.sh
+      - name: Update-Paket packen
+        run: |
+          echo "${{ github.run_number }}" > BUILD
+          tar czf build/filament-update.tar.gz app bridge image requirements*.txt BUILD
       - name: Veröffentlichen
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "build-${{ github.run_number }}" build/*.img.xz \
+          gh release create "build-${{ github.run_number }}" build/*.img.xz build/filament-update.tar.gz \
             --title "Filament-Station, Bau ${{ github.run_number }}" \
             --notes "Die .img.xz-Datei herunterladen und im Raspberry Pi Imager unter 'Eigenes Image' wählen."

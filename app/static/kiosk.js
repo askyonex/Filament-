@@ -51,4 +51,57 @@
   document.addEventListener('focusin', e => { if (usable(e.target)) open(e.target); });
   document.addEventListener('pointerdown', e => { if (box && !box.contains(e.target) && !usable(e.target)) setTimeout(hide, 250); }, true);
   document.addEventListener('picker-closed', hide);
+
+  /* ---- Wischen: Der Touch kommt als Maus an, deshalb hier selbst scrollen ---- */
+  let drag = null, dragged = false;
+  const scroller = el => { for (; el && el !== document.body; el = el.parentElement) if (el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY)) return el; return document.scrollingElement; };
+  document.addEventListener('pointerdown', e => {
+    dragged = false;
+    drag = e.target.closest('input, textarea, select, .osk, .pickBar') ? null : {y: e.clientY, el: scroller(e.target), top: null};
+  }, true);
+  document.addEventListener('pointermove', e => {
+    if (!drag || !e.buttons) return;
+    if (drag.top === null) { if (Math.abs(e.clientY - drag.y) < 10) return; drag.top = drag.el.scrollTop; drag.y = e.clientY; dragged = true; }
+    drag.el.scrollTop = drag.top - (e.clientY - drag.y);
+  }, true);
+  document.addEventListener('pointerup', () => { drag = null; }, true);
+  document.addEventListener('click', e => { if (dragged) { dragged = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  document.addEventListener('selectstart', e => { if (!e.target.closest || !e.target.closest('input, textarea')) e.preventDefault(); });
+
+  /* ---- Standby: nur Uhr, wenn der Drucker 10 Minuten nichts tut ---- */
+  const IDLE_MS = (+new URLSearchParams(location.search).get('standby') || 600) * 1000;
+  const clock = document.createElement('div');
+  clock.className = 'standby hidden';
+  clock.innerHTML = '<div class="t"></div><div class="d"></div>';
+  document.body.appendChild(clock);
+  let last = Date.now(), weight = null, running = false;
+  const asleep = () => !clock.classList.contains('hidden');
+  const wake = () => { last = Date.now(); clock.classList.add('hidden'); };
+  const tickClock = () => {
+    const n = new Date();
+    clock.firstChild.textContent = n.toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'});
+    clock.lastChild.textContent = n.toLocaleDateString('de-DE', {weekday: 'long', day: 'numeric', month: 'long'});
+  };
+  // Das erste Antippen weckt nur und löst nichts darunter aus
+  clock.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); });
+  clock.addEventListener('click', e => { e.stopPropagation(); wake(); });
+  document.addEventListener('pointerdown', () => { if (!asleep()) last = Date.now(); }, true);
+  const poll = async () => {
+    try {
+      const [pr, st] = await Promise.all([fetch('/api/printers').then(r => r.json()), fetch('/api/scale').then(r => r.json())]);
+      const run = pr.some(p => p.connected && ['RUNNING', 'PAUSE', 'PREPARE'].includes(p.gcode_state));
+      if (run && !running) wake();             // Druckstart weckt
+      if (run) last = Date.now();
+      running = run;
+      if (st.state === 'on' && st.weight_g != null) {
+        if (weight !== null && Math.abs(st.weight_g - weight) > 5) wake();   // Spule auf die Waage gelegt
+        weight = st.weight_g;
+      }
+    } catch (e) {}
+  };
+  setInterval(poll, 3000);
+  setInterval(() => {
+    if (!asleep() && !running && Date.now() - last >= IDLE_MS) { hide(); clock.classList.remove('hidden'); }
+    if (asleep()) tickClock();
+  }, 1000);
 })();

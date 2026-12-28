@@ -1,0 +1,10 @@
+#!/bin/bash
+# Vor dem Start der Anzeige: Touch dem eingebauten Display zuordnen.
+out=$(ls /sys/class/drm | grep -o "DSI-[0-9]*" | head -1)
+name=$(sed -n 's/^N: Name="\(.*Goodix.*\)"/\1/p' /proc/bus/input/devices | head -1)
+mkdir -p "$HOME/.config/labwc"
+cat > "$HOME/.config/labwc/rc.xml" <<XML
+<labwc_config>
+  <touch deviceName="$name" mapToOutput="${out:-DSI-1}" mouseEmulation="yes"/>
+</labwc_config>
+XML

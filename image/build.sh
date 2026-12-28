@@ -24,6 +24,7 @@ cp -L /etc/resolv.conf "$MNT/etc/resolv.conf"
 printf '#!/bin/sh\nexit 101\n' > "$MNT/usr/sbin/policy-rc.d"; chmod +x "$MNT/usr/sbin/policy-rc.d"
 mkdir -p "$MNT/tmp/src"
 cp -a "$ROOT/app" "$ROOT/bridge" "$ROOT/image" "$ROOT"/requirements*.txt "$MNT/tmp/src/"
+echo "${BUILD:-0}" > "$MNT/tmp/src/BUILD"
 chroot "$MNT" /bin/bash /tmp/src/image/chroot.sh
 rm -rf "$MNT/tmp/src" "$MNT/usr/sbin/policy-rc.d" "$MNT/etc/resolv.conf"
 mv "$WORK/resolv.orig" "$MNT/etc/resolv.conf" 2>/dev/null || true

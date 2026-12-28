@@ -31,5 +31,13 @@ iPhone: Zertifikat laden, in *Einstellungen* das Profil installieren und unter
 Bambu Lab, Sunlu, Geeetech und eSun sind fest enthalten (Quelle: Open Filament Database, MIT-Lizenz,
 siehe `app/catalog_data.LICENSE.txt`). Neuer Stand: `python3 tools/build_catalog.py <Checkout der Datenbank>`.
 
+## Standby
+Tut der Drucker 10 Minuten nichts, zeigt das Display nur Uhr und Datum. Antippen, Druckstart oder eine Spule auf der Waage wecken es.
+
+## Updates
+Jede Änderung auf `main` wird von GitHub gebaut und als Release veröffentlicht. Der Pi holt sie nachts (ab 3 Uhr)
+oder sofort unter *Mehr › Einstellungen › Update*. Vorher sichert er die Datenbank; startet die neue Version nicht,
+geht er auf die alte zurück. Das Repo muss dafür öffentlich sein.
+
 ## Hinweis
-Ein neues Image überschreibt die Karte. Vorher unter *Mehr › Einstellungen* ein Backup laden.
+Ein neu geflashtes Image überschreibt die Karte. Vorher ein Backup laden.
