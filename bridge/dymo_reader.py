@@ -6,6 +6,8 @@ import time
 
 OZ_TO_G = 28.349523125
 LB_TO_G = 453.59237
+HOLD_S = 10    # so lange gilt der letzte Wert, wenn die Waage kurz nichts sendet
+REOPEN_S = 30  # nach so langer Stille wird die Verbindung neu aufgebaut
 VENDOR_DYMO = 0x0922
 PRODUCTS = (0x8003, 0x8004, 0x8009)  # M5, M10, S250 u. a.
 
@@ -43,12 +45,17 @@ def parse_report(data):
 
 
 class DymoReader:
-    """Gibt mit read() (gewicht, stabil, geraet) zurück. geraet = 'on' oder 'off'."""
+    """Gibt mit read() (gewicht, stabil, geraet) zurück. geraet = 'on' oder 'off'.
+
+    self.note sagt bei 'off', woran es liegt.
+    """
 
     def __init__(self):
-        self._hid = None
         self._dev = None
         self._last_try = 0.0
+        self._last = None      # letzter gültiger Messwert (gewicht, stabil)
+        self._last_data = 0.0  # Zeitpunkt des letzten Berichts
+        self.note = ""
 
     def _open(self):
         import hid  # erst hier, damit der Simulationsmodus ohne hidapi läuft
@@ -63,27 +70,42 @@ class DymoReader:
     def read(self):
         if self._dev is None:
             if time.time() - self._last_try < 2:
-                return None, False, "off"
+                return self._held()
             self._last_try = time.time()
             try:
                 self._dev = self._open()
-            except Exception:
-                self._dev = None
+                if self._dev is None:
+                    self._last = None
+                    self.note = "Keine Waage am USB gefunden"
+            except Exception as e:
+                self._last = None
+                self.note = f"Waage lässt sich nicht öffnen ({e})"
             if self._dev is None:
                 return None, False, "off"
+            self._opened = time.time()
         try:
             data = self._dev.read(6, 500)
-        except Exception:
+        except Exception as e:
             self.close()
+            self._last = None
+            self.note = f"Verbindung zur Waage abgebrochen ({e})"
             return None, False, "off"
-        if not data:
-            # Waage schweigt (z. B. ausgeschaltet): Gerät neu suchen
+        now = time.time()
+        if data:
+            self._last_data = now
+            res = parse_report(data)
+            self._last = (res[0], res[1]) if res else (None, False)
+            self.note = ""
+        elif now - max(self._last_data, self._opened) > REOPEN_S:
             self.close()
-            return None, False, "off"
-        res = parse_report(data)
-        if res is None:
-            return None, False, "on"
-        return res[0], res[1], "on"
+        return self._held()
+
+    def _held(self):
+        if self._last and time.time() - self._last_data <= HOLD_S:
+            return self._last[0], self._last[1], "on"
+        if not self.note:
+            self.note = "Waage ist verbunden, sendet aber nichts"
+        return None, False, "off"
 
     def close(self):
         try:

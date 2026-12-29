@@ -67,7 +67,7 @@ function viewWeigh() {
 }
 function scaleHint() {
   if (SCALE.state === 'offline') return 'Keine Verbindung zur Waage. Läuft die Brücke auf dem Rechner mit der Waage?';
-  if (SCALE.state === 'off') return 'Waage aus. Taste an der Waage drücken.';
+  if (SCALE.state === 'off') return 'Waage aus. Taste an der Waage drücken.' + (SCALE.note ? ` (${SCALE.note})` : '');
   if (SCALE.weight_g < 30) return 'Spule auf die Waage legen.';
   return SCALE.stable ? 'Gewicht steht.' : 'Wiegt …';
 }
@@ -373,7 +373,7 @@ async function viewSettings() {
   <button class="b p full" id="ss" style="margin-top:12px">Speichern</button></div>
   <h3>Katalog</h3><div class="card"><div class="mut small" style="margin-bottom:8px">Bambu Lab, Sunlu, Geeetech und eSun sind fest eingebaut. Weitere Marken lädt der Pi aus der Open Filament Database.</div><div id="catList"><span class="mut small">Lade …</span></div>
   <div class="row wrap" style="margin-top:10px"><button class="b s sp" id="catAdd">+ Marke hinzufügen</button><button class="b s sp" id="catRef">Alle aktualisieren</button></div></div>
-  <h3>Waage</h3><div class="card"><div>Status: <b>${{on: 'verbunden', off: 'Waage aus', offline: 'keine Verbindung'}[st.scale.state]}</b>${st.scale.source ? ' · ' + esc(st.scale.source) : ''}</div>
+  <h3>Waage</h3><div class="card"><div>Status: <b>${{on: 'verbunden', off: 'Waage aus', offline: 'keine Verbindung'}[st.scale.state]}</b>${st.scale.source ? ' · ' + esc(st.scale.source) : ''}${st.scale.note ? '<br><span class="mut small">' + esc(st.scale.note) + '</span>' : ''}</div>
   <p class="mut small">Die Dymo-Waage steckt per USB direkt am Pi. Waage einschalten, die Verbindung kommt von selbst.</p></div>
   <h3>Netzwerk und Fernzugriff</h3><div class="card" id="net"><div class="mut small">Lade …</div></div>
   <h3>Update</h3><div class="card"><div id="upd" class="mut small">Lade …</div><button class="b full" id="updGo" style="margin-top:8px">Jetzt aktualisieren</button></div>

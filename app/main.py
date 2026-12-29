@@ -19,7 +19,7 @@ from . import catalog, catalog_import, db, labels
 from .printers import SimPrinter, book_print, fetch_camera_frames, manager, unbook_print
 from .scale import hub
 
-VERSION = "0.7.0"
+VERSION = "0.7.1"
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 PIN = os.environ.get("ACCESS_PIN", "")
 BRIDGE_TOKEN = os.environ.get("BRIDGE_TOKEN", "")
@@ -91,7 +91,7 @@ def _local_scale_loop():
     r = DymoReader()
     while True:
         w, stable, dev = r.read()
-        hub.update(w, stable, dev, "Pi (lokal)")
+        hub.update(w, stable, dev, "Pi (lokal)", r.note if dev == "off" else "")
         time.sleep(0.05)
 
 
