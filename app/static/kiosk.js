@@ -46,7 +46,7 @@
       document.body.appendChild(box); document.body.classList.add('osk-open');
     }
     render();
-    setTimeout(() => field && field.scrollIntoView({block: 'center'}), 50);
+    setTimeout(() => field && field.scrollIntoView({block: 'start'}), 50);
   };
   document.addEventListener('focusin', e => { if (usable(e.target)) open(e.target); });
   document.addEventListener('pointerdown', e => { if (box && !box.contains(e.target) && !usable(e.target)) setTimeout(hide, 250); }, true);
