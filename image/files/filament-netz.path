@@ -1,0 +1,8 @@
+[Unit]
+Description=WLAN/SSH-Änderung vom Display
+
+[Path]
+PathExists=/run/filament-station/netz-request
+
+[Install]
+WantedBy=paths.target

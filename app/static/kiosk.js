@@ -10,7 +10,7 @@
   const usable = el => el && el.matches('input:not([type=checkbox]):not([type=color]):not([type=date]):not([type=file]), textarea') && !el.readOnly;
   const rows = () => {
     if (field.type === 'number') return [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], [',', '0', '⌫'], ['-', 'Fertig']];
-    if (sym) return [[...'!"#$%&/()='], [...'+-*_.:,;?@'], [...'<>[]{}|~^\\'], ['ABC', "'", '€', '°', '⌫'], ['Leer', 'Fertig']];
+    if (sym) return [[...'!"#$%&/()='], [...'+-*_.:,;?@'], [...'<>[]{}|~^\\`'], ['ABC', "'", '€', '°', '⌫'], ['Leer', 'Fertig']];
     const r = ['1234567890', 'qwertzuiopü', 'asdfghjklöä', 'yxcvbnmß'].map(x => [...x].map(c => shift && c !== 'ß' ? c.toUpperCase() : c));
     r[3] = ['⇧', ...r[3], '⌫'];
     r.push(['#+=', '.', '-', 'Leer', '_', '@', 'Fertig']);

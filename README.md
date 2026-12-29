@@ -31,6 +31,10 @@ iPhone: Zertifikat laden, in *Einstellungen* das Profil installieren und unter
 Bambu Lab, Sunlu, Geeetech und eSun sind fest enthalten (Quelle: Open Filament Database, MIT-Lizenz,
 siehe `app/catalog_data.LICENSE.txt`). Neuer Stand: `python3 tools/build_catalog.py <Checkout der Datenbank>`.
 
+## WLAN und SSH
+Am Display unter *Mehr › Einstellungen › Netzwerk und Fernzugriff*. Über Handy oder Mac ist das absichtlich gesperrt.
+Klappt ein neues WLAN nicht, bleibt das bisherige erhalten.
+
 ## Standby
 Tut der Drucker 10 Minuten nichts, zeigt das Display nur Uhr und Datum. Antippen, Druckstart oder eine Spule auf der Waage wecken es.
 

@@ -1,0 +1,7 @@
+[Unit]
+Description=Filament-Station: WLAN/SSH ändern
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/filament-netz
+TimeoutStartSec=5min

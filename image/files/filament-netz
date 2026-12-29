@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Root-Helfer: führt WLAN- und SSH-Änderungen aus, die am Display angefordert wurden."""
+import json, os, subprocess, sys, time
+
+RUN = os.environ.get("FS_RUN", "/run/filament-station")
+REQ = os.path.join(RUN, "netz-request")
+
+
+def run(*a, **kw):
+    print("+", *a[:3], flush=True)  # nie Passwörter ins Protokoll
+    try:
+        return subprocess.run(a, capture_output=True, text=True, timeout=60, **kw).returncode == 0
+    except subprocess.TimeoutExpired:
+        return False
+
+
+def status(msg):
+    tmp = os.path.join(RUN, f".status-{os.getpid()}")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump({"message": msg, "time": time.time()}, f)
+    os.replace(tmp, os.path.join(RUN, "netz-status.json"))
+
+
+def wifi(ssid, pw):
+    new = "filament-wlan-neu"
+    run("nmcli", "connection", "delete", new)
+    args = ["nmcli", "connection", "add", "type", "wifi", "con-name", new, "ifname", "wlan0", "ssid", ssid,
+            "802-11-wireless.hidden", "yes", "connection.autoconnect", "yes", "connection.autoconnect-priority", "10"]
+    if pw:
+        args += ["wifi-sec.key-mgmt", "wpa-psk", "wifi-sec.psk", pw]
+    if not (run(*args) and run("nmcli", "-w", "40", "connection", "up", new)):
+        run("nmcli", "connection", "delete", new)
+        run("nmcli", "-w", "30", "connection", "up", "filament-wlan")  # zurück zum bisherigen
+        return f"Verbindung mit {ssid} fehlgeschlagen. Passwort prüfen."
+    run("nmcli", "connection", "delete", "filament-wlan")
+    run("nmcli", "connection", "modify", new, "connection.id", "filament-wlan")
+    run("systemctl", "restart", "--no-block", "filament-config")  # HTTPS-Zertifikat für die neue IP
+    return f"Mit {ssid} verbunden."
+
+
+def handle(req):
+    action, pw = req.get("action"), str(req.get("password") or "")
+    ssid = str(req.get("ssid") or "")
+    if any(ord(c) < 32 or ord(c) == 127 for c in ssid + pw):
+        return "Unerlaubte Zeichen."
+    if action == "wifi" and ssid:
+        return wifi(ssid, pw)
+    if action == "ssh_on" and len(pw) >= 8:
+        if not (run("chpasswd", input=f"station:{pw}\n") and run("ssh-keygen", "-A") and run("systemctl", "enable", "--now", "ssh")):
+            return "SSH konnte nicht eingeschaltet werden."
+        return "SSH ist eingeschaltet."
+    if action == "ssh_off":
+        return "SSH ist ausgeschaltet." if run("systemctl", "disable", "--now", "ssh") else "SSH konnte nicht ausgeschaltet werden."
+    return "Ungültige Anfrage."
+
+
+def main():
+    try:
+        fd = os.open(REQ, os.O_RDONLY | os.O_NOFOLLOW)
+        with os.fdopen(fd, encoding="utf-8") as f:
+            req = json.loads(f.read(4096))
+    except (OSError, ValueError):
+        req = {}
+    # Passwortdatei sofort entfernen; "busy" bleibt über eine leere Markierung bis zum Ende bestehen
+    try:
+        os.close(os.open(REQ, os.O_WRONLY | os.O_TRUNC | os.O_NOFOLLOW))
+    except OSError:
+        pass
+    try:
+        status(handle(req))
+    except Exception as e:
+        print(type(e).__name__, file=sys.stderr)
+        status("Änderung fehlgeschlagen.")
+    finally:
+        if os.path.lexists(REQ):
+            os.remove(REQ)
+
+
+if __name__ == "__main__":
+    main()

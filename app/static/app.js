@@ -375,12 +375,14 @@ async function viewSettings() {
   <div class="row wrap" style="margin-top:10px"><button class="b s sp" id="catAdd">+ Marke hinzufügen</button><button class="b s sp" id="catRef">Alle aktualisieren</button></div></div>
   <h3>Waage</h3><div class="card"><div>Status: <b>${{on: 'verbunden', off: 'Waage aus', offline: 'keine Verbindung'}[st.scale.state]}</b>${st.scale.source ? ' · ' + esc(st.scale.source) : ''}</div>
   <p class="mut small">Die Dymo-Waage steckt per USB direkt am Pi. Waage einschalten, die Verbindung kommt von selbst.</p></div>
+  <h3>Netzwerk und Fernzugriff</h3><div class="card" id="net"><div class="mut small">Lade …</div></div>
   <h3>Update</h3><div class="card"><div id="upd" class="mut small">Lade …</div><button class="b full" id="updGo" style="margin-top:8px">Jetzt aktualisieren</button></div>
   <h3>Daten</h3><div class="row"><a class="b sp" href="/api/backup">Backup laden</a></div><p class="mut small center" style="margin-top:20px">Filament-Station ${esc(st.version)}</p>`;
   $('#ss').onclick = async () => { const n = {}; for (const k of Object.keys(s)) { const e = $('#s_' + k); if (e) n[k] = e.type === 'checkbox' ? e.checked : (e.type === 'number' ? +e.value : e.value); } SET = await api('/api/settings', {method: 'PUT', body: n}); toast('Gespeichert'); };
   const drawUpd = async () => { const u = await api('/api/update').catch(() => null), el = $('#upd'); if (!el || !u) return; el.textContent = `Installiert: Bau ${u.build}. ${u.message}${u.time ? ' (' + dt(u.time) + ')' : ''}`; };
   drawUpd();
   $('#updGo').onclick = async () => { await api('/api/update', {method: 'POST'}); toast('Suche nach Updates …'); let n = 0; const t = setInterval(() => { drawUpd(); if (++n > 60 || !$('#upd')) clearInterval(t); }, 3000); };
+  netCard();
   drawCatalog();
   $('#catAdd').onclick = catalogAddSheet;
   $('#catRef').onclick = async e => { e.target.disabled = true; e.target.textContent = 'Lädt …'; try { const r = await api('/api/catalog/refresh', {method: 'POST', body: {}}); CAT = null; toast(Object.values(r).some(v => typeof v === 'string') ? 'Teilweise fehlgeschlagen, siehe Liste' : 'Katalog aktualisiert'); } catch (x) {} drawCatalog(); e.target.disabled = false; e.target.textContent = 'Alle aktualisieren'; };
@@ -569,4 +571,36 @@ function openPicker(title, items, current, done) {
   box.querySelector('[data-close]').onclick = close;
   box.onclick = e => { if (e.target === box) close(); };
   draw();
+}
+
+/* ---------------------------------------------------------------- WLAN und SSH (nur am Display) */
+async function netCard() {
+  const el = $('#net'); let n = await api('/api/net').catch(() => null);
+  if (!el || !n) return;
+  if (!n.local) { el.innerHTML = '<div class="mut small">WLAN und SSH lassen sich nur direkt am Display der Station ändern.</div>'; return; }
+  el.innerHTML = `<div id="nStat" class="small"></div>
+    <label>WLAN</label><input id="nSsid" class="picker" readonly placeholder="Antippen zum Wählen" value="${esc(n.wifi)}">
+    <label>WLAN-Passwort</label><input id="nPw" type="password" autocomplete="off">
+    <button class="b full" id="nWifi" style="margin-top:8px">WLAN verbinden</button>
+    <label style="margin-top:14px">SSH-Passwort (Benutzer "station", mindestens 8 Zeichen)</label><input id="nSshPw" type="password" autocomplete="new-password">
+    <div class="row" style="margin-top:8px"><button class="b sp" id="nOn">SSH einschalten</button><button class="b" id="nOff">SSH ausschalten</button></div>
+    <label class="small"><input type="checkbox" id="nShow"> Passwörter anzeigen</label>`;
+  const stat = () => { $('#nStat').textContent = `WLAN: ${n.wifi || 'nicht verbunden'} · IP: ${n.ip || 'keine'} · SSH: ${n.ssh ? 'an' : 'aus'}${n.message ? ' · ' + n.message : ''}`; };
+  stat();
+  pickField($('#nSsid'), 'WLAN', () => n.networks);
+  $('#nShow').onchange = e => ['#nPw', '#nSshPw'].forEach(s => { $(s).type = e.target.checked ? 'text' : 'password'; });
+  const send = async body => {
+    try { await api('/api/net', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}); }
+    catch (e) { return toast(e.message, 4000); }
+    toast('Wird geändert …'); $('#nPw').value = $('#nSshPw').value = '';
+    for (let i = 0; i < 40; i++) {
+      await new Promise(r => setTimeout(r, 2000));
+      if (!$('#nStat')) return;
+      n = await api('/api/net').catch(() => n); stat();
+      if (!n.busy && i > 1) { toast(n.message, 4000); return; }
+    }
+  };
+  $('#nWifi').onclick = () => send({action: 'wifi', ssid: $('#nSsid').value, password: $('#nPw').value});
+  $('#nOn').onclick = () => send({action: 'ssh_on', password: $('#nSshPw').value});
+  $('#nOff').onclick = () => send({action: 'ssh_off'});
 }

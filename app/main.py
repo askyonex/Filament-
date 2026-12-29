@@ -5,6 +5,7 @@ import hmac
 import json
 import os
 import re
+import subprocess
 import tempfile
 import threading
 import time
@@ -18,7 +19,7 @@ from . import catalog, catalog_import, db, labels
 from .printers import SimPrinter, book_print, fetch_camera_frames, manager, unbook_print
 from .scale import hub
 
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 PIN = os.environ.get("ACCESS_PIN", "")
 BRIDGE_TOKEN = os.environ.get("BRIDGE_TOKEN", "")
@@ -177,6 +178,78 @@ def update_request():
     # systemd (filament-update.path) sieht die Datei und startet das Update als root
     with open(os.path.join(db.DATA_DIR, "update-request"), "w") as f:
         f.write("1")
+    return {"ok": True}
+
+
+# ------------------------------------------------------------------------------------------------ Netzwerk (nur am Display)
+RUN_DIR = os.environ.get("FS_RUN", "/run/filament-station")
+
+
+def _on_device(request: Request):
+    # Nur der Browser am Pi selbst. Über das Netz (auch über Caddy/HTTPS) ist nichts änderbar.
+    return bool(request.client) and request.client.host in ("127.0.0.1", "::1") and "x-forwarded-for" not in request.headers
+
+
+def _cmd(*args):
+    try:
+        return subprocess.run(args, capture_output=True, text=True, timeout=20).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def _fields(line):
+    return [f.replace("\\:", ":").replace("\\\\", "\\") for f in re.split(r"(?<!\\):", line)]
+
+
+@app.get("/api/net")
+def net_status(request: Request):
+    if not _on_device(request):
+        return {"local": False}
+    nets, current = {}, ""
+    for line in _cmd("nmcli", "-t", "-f", "IN-USE,SIGNAL,SSID", "device", "wifi", "list").splitlines():
+        f = _fields(line)
+        if len(f) < 3 or not f[2]:
+            continue
+        nets[f[2]] = max(nets.get(f[2], 0), int(f[1] or 0))
+        if f[0] == "*":
+            current = f[2]
+    result = {}
+    try:
+        with open(os.path.join(RUN_DIR, "netz-status.json"), encoding="utf-8") as fh:
+            result = json.load(fh)
+    except (OSError, ValueError):
+        pass
+    return {"local": True, "wifi": current, "networks": sorted(nets, key=lambda n: -nets[n]),
+            "ip": " ".join(a for a in _cmd("hostname", "-I").split() if "." in a),
+            "ssh": _cmd("systemctl", "is-active", "ssh").strip() == "active",
+            "message": result.get("message", ""), "time": result.get("time"),
+            "busy": os.path.exists(os.path.join(RUN_DIR, "netz-request"))}
+
+
+@app.post("/api/net")
+def net_change(request: Request, body: dict = Body(...)):
+    if not _on_device(request):
+        raise HTTPException(403, "Nur direkt am Display der Station möglich")
+    action = body.get("action")
+    ssid, pw = str(body.get("ssid") or ""), str(body.get("password") or "")
+    if any(ord(c) < 32 or ord(c) == 127 for c in ssid + pw):
+        raise HTTPException(400, "Unerlaubte Zeichen")
+    if action == "wifi":
+        if not ssid or len(ssid.encode()) > 32:
+            raise HTTPException(400, "Bitte ein WLAN wählen")
+        if pw and not 8 <= len(pw) <= 63:
+            raise HTTPException(400, "Das WLAN-Passwort hat 8 bis 63 Zeichen")
+    elif action == "ssh_on":
+        if len(pw) < 8:
+            raise HTTPException(400, "Das SSH-Passwort braucht mindestens 8 Zeichen")
+    elif action != "ssh_off":
+        raise HTTPException(400, "Unbekannte Aktion")
+    # Nur im Arbeitsspeicher (tmpfs); der root-Helfer liest die Datei und löscht sie sofort
+    os.makedirs(RUN_DIR, exist_ok=True)
+    tmp = os.path.join(RUN_DIR, "netz-neu")
+    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as fh:
+        json.dump({"action": action, "ssid": ssid, "password": pw}, fh)
+    os.replace(tmp, os.path.join(RUN_DIR, "netz-request"))
     return {"ok": True}
 
 
