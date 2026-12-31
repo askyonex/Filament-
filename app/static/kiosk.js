@@ -86,11 +86,35 @@
   clock.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); });
   clock.addEventListener('click', e => { e.stopPropagation(); wake(); });
   document.addEventListener('pointerdown', () => { if (!asleep()) last = Date.now(); }, true);
+  /* ---- Live-Bild im Großformat, sobald ein Druck startet ---- */
+  const cam = document.createElement('div');
+  cam.className = 'camfull hidden';
+  cam.innerHTML = '<img alt=""><div class="msg">Verbinde mit der Kamera …</div><button type="button">Schließen</button>';
+  document.body.appendChild(cam);
+  const img = cam.querySelector('img'), msg = cam.querySelector('.msg');
+  let camId = null, retry = null;
+  const connect = () => { if (camId !== null) img.src = `/api/printers/${camId}/camera.mjpg?t=${Date.now()}`; };
+  img.onload = () => msg.classList.add('hidden');
+  img.onerror = () => {
+    if (camId === null) return;
+    msg.textContent = 'Kein Bild. Neuer Versuch …'; msg.classList.remove('hidden');
+    clearTimeout(retry); retry = setTimeout(connect, 5000);
+  };
+  const showCam = id => { camId = id; msg.textContent = 'Verbinde mit der Kamera …'; msg.classList.remove('hidden'); cam.classList.remove('hidden'); hide(); connect(); };
+  const closeCam = () => { camId = null; clearTimeout(retry); img.removeAttribute('src'); cam.classList.add('hidden'); };
+  cam.querySelector('button').onclick = closeCam;
+
   const poll = async () => {
     try {
       const [pr, st] = await Promise.all([fetch('/api/printers').then(r => r.json()), fetch('/api/scale').then(r => r.json())]);
       const run = pr.some(p => p.connected && ['RUNNING', 'PAUSE', 'PREPARE'].includes(p.gcode_state));
-      if (run && !running) wake();             // Druckstart weckt
+      const printing = pr.find(p => p.connected && ['RUNNING', 'PAUSE', 'PREPARE'].includes(p.gcode_state));
+      if (run && !running) {                   // Druckstart weckt
+        wake();
+        const set = await fetch('/api/settings').then(r => r.json());
+        if (set.cam_on_print && printing) showCam(printing.id);
+      }
+      if (!run && camId !== null) closeCam();  // Druck vorbei
       if (run) last = Date.now();
       running = run;
       if (st.state === 'on' && st.weight_g != null) {

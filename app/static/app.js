@@ -365,6 +365,7 @@ async function viewSettings() {
   SET = s;
   $('#main').innerHTML = `<div class="row"><button class="b s" onclick="go('more')">‹ Zurück</button></div><h2>Einstellungen</h2>
   <h3>Drucker</h3>${pr.map(p => `<div class="card click row" data-p="${p.id}"><div class="sp"><b>${esc(p.name)}</b><div class="mut small">${p.demo ? 'Demo-Drucker' : esc(p.ip) + ' · ' + esc(p.model)}</div></div>${p.connected ? '<span class="tag ok">verbunden</span>' : '<span class="tag bad">offline</span>'}</div>`).join('')}<button class="b full" id="addp">+ Drucker hinzufügen</button>
+  <h3>Display</h3><div class="card"><label class="row" style="color:var(--fg);margin:0"><input type="checkbox" id="s_cam_on_print" style="width:auto" ${s.cam_on_print ? 'checked' : ''}> Bei Druckstart das Live-Bild des Druckers groß anzeigen</label></div>
   <h3>Kosten</h3><div class="card"><div class="two"><div><label>Währung</label><input id="s_currency" value="${esc(s.currency)}"></div><div><label>Strompreis je kWh</label><input id="s_power_price_kwh" type="number" step="0.01" value="${s.power_price_kwh}"></div></div>
   <div class="two"><div><label>Leistung des Druckers, W (Durchschnitt)</label><input id="s_printer_watts" type="number" value="${s.printer_watts}"></div><div><label>Maschinenkosten je Stunde</label><input id="s_machine_cost_h" type="number" step="0.01" value="${s.machine_cost_h}"></div></div>
   <div class="two"><div><label>Mindestbestand je Filament, g</label><input id="s_low_stock_g" type="number" value="${s.low_stock_g}"></div><div><label>Werkstattmodus nach, Min (0 = aus)</label><input id="s_idle_workshop_min" type="number" value="${s.idle_workshop_min}"></div></div>
@@ -378,6 +379,7 @@ async function viewSettings() {
   <h3>Netzwerk und Fernzugriff</h3><div class="card" id="net"><div class="mut small">Lade …</div></div>
   <h3>Update</h3><div class="card"><div id="upd" class="mut small">Lade …</div><button class="b full" id="updGo" style="margin-top:8px">Jetzt aktualisieren</button></div>
   <h3>Daten</h3><div class="row"><a class="b sp" href="/api/backup">Backup laden</a></div><p class="mut small center" style="margin-top:20px">Filament-Station ${esc(st.version)}</p>`;
+  $('#s_cam_on_print').onchange = async e => { SET = await api('/api/settings', {method: 'PUT', body: {cam_on_print: e.target.checked}}); toast('Gespeichert'); };
   $('#ss').onclick = async () => { const n = {}; for (const k of Object.keys(s)) { const e = $('#s_' + k); if (e) n[k] = e.type === 'checkbox' ? e.checked : (e.type === 'number' ? +e.value : e.value); } SET = await api('/api/settings', {method: 'PUT', body: n}); toast('Gespeichert'); };
   const drawUpd = async () => { const u = await api('/api/update').catch(() => null), el = $('#upd'); if (!el || !u) return; el.textContent = `Installiert: Bau ${u.build}. ${u.message}${u.time ? ' (' + dt(u.time) + ')' : ''}`; };
   drawUpd();

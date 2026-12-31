@@ -19,7 +19,7 @@ from . import catalog, catalog_import, db, labels
 from .printers import SimPrinter, book_print, fetch_camera_frames, manager, unbook_print
 from .scale import hub
 
-VERSION = "0.7.1"
+VERSION = "0.8.0"
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 PIN = os.environ.get("ACCESS_PIN", "")
 BRIDGE_TOKEN = os.environ.get("BRIDGE_TOKEN", "")
