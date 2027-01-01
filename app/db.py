@@ -79,6 +79,7 @@ DEFAULT_SETTINGS = {
     "currency": "€", "power_price_kwh": 0.35, "printer_watts": 110, "machine_cost_h": 0.15,
     "low_stock_g": 100, "auto_book": True, "catalog_seeded": False, "idle_workshop_min": 3, "scale_offset_g": 0,
     "cam_on_print": True,
+    "night": {},
 }
 
 

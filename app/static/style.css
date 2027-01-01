@@ -87,3 +87,7 @@ body.osk-open input,body.osk-open textarea{scroll-margin-top:90px}
 .camfull .msg{position:absolute;left:0;right:0;top:45%;text-align:center;color:#ccc}
 .camfull button{position:absolute;top:12px;right:12px;padding:14px 22px;border:0;border-radius:12px;background:rgba(40,44,56,.85);color:#fff;font-size:18px}
 .camfull.hidden,.camfull .msg.hidden{display:none}
+.nightShield{position:fixed;inset:0;z-index:300}
+.nightShield.hidden{display:none}
+.ngDay{display:grid;grid-template-columns:1fr 100px auto 100px;gap:8px;align-items:center;margin-top:8px}
+.ngDay input:not([type=checkbox]){text-align:center}

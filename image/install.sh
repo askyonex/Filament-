@@ -19,7 +19,7 @@ fi
 F=$SRC/image/files
 install -m755 $F/filament-config $F/filament-kiosk $F/filament-update $F/filament-touch $F/filament-netz /usr/local/bin/
 install -m644 $F/filament-*.service $F/filament-update.timer $F/filament-update.path $F/filament-netz.path /etc/systemd/system/
-install -m644 $F/99-dymo.rules /etc/udev/rules.d/
+install -m644 $F/99-dymo.rules $F/99-filament-backlight.rules /etc/udev/rules.d/
 install -d -o station -g station /home/station/.config /home/station/.config/labwc
 echo '/usr/local/bin/filament-kiosk &' > /home/station/.config/labwc/autostart
 chown station:station /home/station/.config/labwc/autostart
@@ -34,5 +34,7 @@ systemctl enable filament-station filament-config filament-kiosk filament-update
 # Beim Update im laufenden System: neue Auslöser sofort starten (nicht beim Image-Bau)
 if [ -d /run/systemd/system ]; then
   systemctl daemon-reload
+  udevadm control --reload
+  udevadm trigger --action=add --subsystem-match=backlight --settle
   systemctl start filament-netz.path filament-update.path filament-update.timer
 fi

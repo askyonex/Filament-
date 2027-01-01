@@ -4,6 +4,7 @@ After=network.target
 
 [Service]
 User=station
+SupplementaryGroups=video
 WorkingDirectory=/opt/filament-station
 Environment=DATA_DIR=/var/lib/filament-station
 Environment=SCALE_LOCAL=1

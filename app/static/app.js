@@ -366,6 +366,7 @@ async function viewSettings() {
   $('#main').innerHTML = `<div class="row"><button class="b s" onclick="go('more')">‹ Zurück</button></div><h2>Einstellungen</h2>
   <h3>Drucker</h3>${pr.map(p => `<div class="card click row" data-p="${p.id}"><div class="sp"><b>${esc(p.name)}</b><div class="mut small">${p.demo ? 'Demo-Drucker' : esc(p.ip) + ' · ' + esc(p.model)}</div></div>${p.connected ? '<span class="tag ok">verbunden</span>' : '<span class="tag bad">offline</span>'}</div>`).join('')}<button class="b full" id="addp">+ Drucker hinzufügen</button>
   <h3>Display</h3><div class="card"><label class="row" style="color:var(--fg);margin:0"><input type="checkbox" id="s_cam_on_print" style="width:auto" ${s.cam_on_print ? 'checked' : ''}> Bei Druckstart das Live-Bild des Druckers groß anzeigen</label></div>
+  <h3>Nachtmodus</h3><div class="card" id="night"><div class="mut small">Lade …</div></div>
   <h3>Kosten</h3><div class="card"><div class="two"><div><label>Währung</label><input id="s_currency" value="${esc(s.currency)}"></div><div><label>Strompreis je kWh</label><input id="s_power_price_kwh" type="number" step="0.01" value="${s.power_price_kwh}"></div></div>
   <div class="two"><div><label>Leistung des Druckers, W (Durchschnitt)</label><input id="s_printer_watts" type="number" value="${s.printer_watts}"></div><div><label>Maschinenkosten je Stunde</label><input id="s_machine_cost_h" type="number" step="0.01" value="${s.machine_cost_h}"></div></div>
   <div class="two"><div><label>Mindestbestand je Filament, g</label><input id="s_low_stock_g" type="number" value="${s.low_stock_g}"></div><div><label>Werkstattmodus nach, Min (0 = aus)</label><input id="s_idle_workshop_min" type="number" value="${s.idle_workshop_min}"></div></div>
@@ -385,10 +386,31 @@ async function viewSettings() {
   drawUpd();
   $('#updGo').onclick = async () => { await api('/api/update', {method: 'POST'}); toast('Suche nach Updates …'); let n = 0; const t = setInterval(() => { drawUpd(); if (++n > 60 || !$('#upd')) clearInterval(t); }, 3000); };
   netCard();
+  nightCard();
   drawCatalog();
   $('#catAdd').onclick = catalogAddSheet;
   $('#catRef').onclick = async e => { e.target.disabled = true; e.target.textContent = 'Lädt …'; try { const r = await api('/api/catalog/refresh', {method: 'POST', body: {}}); CAT = null; toast(Object.values(r).some(v => typeof v === 'string') ? 'Teilweise fehlgeschlagen, siehe Liste' : 'Katalog aktualisiert'); } catch (x) {} drawCatalog(); e.target.disabled = false; e.target.textContent = 'Alle aktualisieren'; };
   $('#addp').onclick = () => printerSheet(); $('#main').querySelectorAll('[data-p]').forEach(e => e.onclick = () => printerSheet(pr.find(x => x.id == e.dataset.p)));
+}
+async function nightCard() {
+  const n = await api('/api/night'), c = n.config, el = $('#night'); if (!el) return;
+  const names = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+  const times = Array.from({length: 96}, (_, i) => String(i >> 2).padStart(2, '0') + ':' + String(i % 4 * 15).padStart(2, '0'));
+  const check = (id, on, text) => `<label class="row" style="color:var(--fg);margin:0"><input type="checkbox" id="${id}" style="width:auto" ${on ? 'checked' : ''}> ${text}</label>`;
+  el.innerHTML = check('ngOn', c.on, 'Nachtmodus einschalten') +
+    `<label>Helligkeit nachts, %</label><input id="ngPct" type="number" value="${c.percent}"><button class="b s full" id="ngTest" style="margin-top:8px">5 Sekunden ausprobieren</button>
+    <p class="mut small">Pro Tag, an dem die Nacht beginnt: „Freitag 23:00 bis 09:00“ gilt bis Samstagfrüh.</p>` +
+    c.days.map((d, i) => `<div class="ngDay">${check('ngD' + i, d.on, names[i])}<input id="ngF${i}" value="${d.from}" aria-label="${names[i]} von"><span>bis</span><input id="ngT${i}" value="${d.to}" aria-label="${names[i]} bis"></div>`).join('') +
+    `<button class="b s full" id="ngAll" style="margin:8px 0">Zeiten von Montag für alle Tage übernehmen</button>` +
+    check('ngPrint', c.print_bright, 'Beim Druckstart 1 Minute volle Helligkeit') +
+    `<button class="b p full" id="ngSave" style="margin-top:12px">Nachtmodus speichern</button>${n.error ? `<div class="warn">⚠ ${esc(n.error)}</div>` : ''}`;
+  for (let i = 0; i < 7; i++) for (const k of ['ngF', 'ngT']) pickField($('#' + k + i), names[i] + (k === 'ngF' ? ' von' : ' bis'), () => times);
+  $('#ngAll').onclick = () => { for (let i = 1; i < 7; i++) { $('#ngF' + i).value = $('#ngF0').value; $('#ngT' + i).value = $('#ngT0').value; } };
+  $('#ngTest').onclick = async () => { const r = await api('/api/night/test', {method: 'POST', body: {percent: +$('#ngPct').value}}); if (r.error) toast(r.error); };
+  $('#ngSave').onclick = async () => {
+    const night = {on: $('#ngOn').checked, percent: +$('#ngPct').value, print_bright: $('#ngPrint').checked, days: c.days.map((_, i) => ({on: $('#ngD' + i).checked, from: $('#ngF' + i).value, to: $('#ngT' + i).value}))};
+    await api('/api/settings', {method: 'PUT', body: {night}}); toast('Gespeichert'); nightCard();
+  };
 }
 async function drawCatalog() {
   CAT = CAT || await api('/api/catalog');

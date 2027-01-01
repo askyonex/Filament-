@@ -104,6 +104,19 @@
   const closeCam = () => { camId = null; clearTimeout(retry); img.removeAttribute('src'); cam.classList.add('hidden'); };
   cam.querySelector('button').onclick = closeCam;
 
+  /* ---- Nachtmodus: Ist das Display gedimmt, weckt das erste Antippen nur die Helligkeit ---- */
+  const shield = document.createElement('div');
+  shield.className = 'nightShield hidden';
+  document.body.appendChild(shield);
+  let awake = 0, sent = 0;
+  const brighten = () => { awake = Date.now() + 60000; sent = Date.now(); shield.classList.add('hidden'); fetch('/api/night/wake', {method: 'POST'}).catch(() => {}); };
+  shield.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); });
+  shield.addEventListener('click', e => { e.stopPropagation(); brighten(); });
+  document.addEventListener('pointerdown', e => { if (awake > Date.now() && Date.now() - sent > 5000 && e.target !== shield) brighten(); }, true);
+  setInterval(async () => {
+    try { const n = await fetch('/api/night').then(r => r.json()); shield.classList.toggle('hidden', !n.dimmed); } catch (e) {}
+  }, 2000);
+
   const poll = async () => {
     try {
       const [pr, st] = await Promise.all([fetch('/api/printers').then(r => r.json()), fetch('/api/scale').then(r => r.json())]);
@@ -113,6 +126,7 @@
         wake();
         const set = await fetch('/api/settings').then(r => r.json());
         if (set.cam_on_print && printing) showCam(printing.id);
+        if (set.night?.on && set.night.print_bright) brighten();
       }
       if (!run && camId !== null) closeCam();  // Druck vorbei
       if (run) last = Date.now();

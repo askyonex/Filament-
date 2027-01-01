@@ -16,10 +16,11 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 
 from . import catalog, catalog_import, db, labels
+from . import night
 from .printers import SimPrinter, book_print, fetch_camera_frames, manager, unbook_print
 from .scale import hub
 
-VERSION = "0.8.0"
+VERSION = "0.9.0"
 STATIC = os.path.join(os.path.dirname(__file__), "static")
 PIN = os.environ.get("ACCESS_PIN", "")
 BRIDGE_TOKEN = os.environ.get("BRIDGE_TOKEN", "")
@@ -81,6 +82,7 @@ def startup():
     if os.environ.get("SCALE_LOCAL") == "1":
         threading.Thread(target=_local_scale_loop, daemon=True).start()
     catalog_import.seed_bundled()
+    night.start()
 
 
 def _local_scale_loop():
@@ -826,7 +828,26 @@ def settings_get():
 
 @app.put("/api/settings")
 def settings_put(body: dict = Body(...)):
+    if "night" in body:
+        body["night"] = night.clean(body["night"])
     return db.set_settings(body)
+
+
+@app.get("/api/night")
+def night_get():
+    return {"config": night.config(), "dimmed": night.dimmed(), "error": night.error}
+
+
+@app.post("/api/night/wake")
+def night_wake():
+    night.wake()
+    return {"ok": True}
+
+
+@app.post("/api/night/test")
+def night_test(body: dict = Body(...)):
+    night.test(body.get("percent"))
+    return {"ok": True, "error": night.error}
 
 
 @app.get("/api/backup")

@@ -43,6 +43,10 @@ iPhone: Zertifikat laden, in *Einstellungen* das Profil installieren und unter
 Startet ein Druck, zeigt das Display das Kamerabild groß. *Schließen* blendet es bis zum nächsten Druck aus,
 am Druckende verschwindet es von selbst. Abschalten: *Mehr › Einstellungen › Display*.
 
+## Nachtmodus
+*Mehr › Einstellungen › Nachtmodus*: Helligkeit, Zeiten je Wochentag (gemeint ist der Tag, an dem die Nacht beginnt)
+und auf Wunsch volle Helligkeit für 1 Minute beim Druckstart. Antippen macht das Display für 1 Minute hell.
+
 ## Katalog
 Bambu Lab, Sunlu, Geeetech und eSun sind fest enthalten (Quelle: Open Filament Database, MIT-Lizenz,
 siehe `app/catalog_data.LICENSE.txt`). Neuer Stand: `python3 tools/build_catalog.py <Checkout der Datenbank>`.
